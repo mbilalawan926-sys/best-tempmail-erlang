@@ -144,6 +144,21 @@ timeout_honoured_test_() -> t(fun() ->
     ?assert(waited() > 1)
 end).
 
+busy_backoff_test_() -> t(fun() ->
+    reset([route(<<"GET">>, <<"/wait">>, [js(429, #{error => <<"Too many concurrent wait requests.">>}, #{<<"Retry-After">> => <<"1">>}),
+                                          js(200, #{message => summary()})]),
+           route(<<"GET">>, <<"/messages">>, [listing([])])]),
+    T0 = erlang:monotonic_time(millisecond),
+    {ok, #{<<"id">> := <<"m1">>}} = best_tempmail:wait_for_message(client(), ?ADDR, #{timeout => 10}),
+    ?assert(erlang:monotonic_time(millisecond) - T0 >= 900),
+    ?assertEqual(2, waited()),
+    reset([route(<<"GET">>, <<"/wait">>, [js(429, #{error => <<"Daily limit reached.">>}, #{<<"Retry-After">> => <<"3600">>})]),
+           route(<<"GET">>, <<"/messages">>, [listing([])])]),
+    T1 = erlang:monotonic_time(millisecond),
+    {error, {api_error, #{status := 429}}} = best_tempmail:wait_for_message(client(), ?ADDR, #{timeout => 10}),
+    ?assert(erlang:monotonic_time(millisecond) - T1 < 2000)
+end).
+
 extraction_test_() -> t(fun() ->
     reset([route(<<"GET">>, <<"/otp">>, [js(200, #{message_id => <<"m1">>, code => null, confidence => <<"none">>})]),
            route(<<"GET">>, <<"/messages">>, [listing([summary()])])]),

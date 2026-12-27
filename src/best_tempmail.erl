@@ -24,6 +24,8 @@
 -define(DEFAULT_BASE_URL, "https://api.best-tempmail.com/v1").
 -define(MAX_SERVER_WAIT, 50).
 -define(POLL_INTERVAL_MS, 2000).
+-define(DEFAULT_BACKOFF, 5).   % seconds, when a 429 inside a wait gives no Retry-After
+-define(MAX_BACKOFF, 30).      % a longer Retry-After is a real limit: return it
 -define(FILTERS, [from, subject, q, to, body, exclude_from, exclude_subject, attachment_name,
                   attachment_type, has_attachments, has_code, has_link, since, until]).
 -define(PAGING, [limit, offset, order]).
@@ -298,11 +300,28 @@ wait_for_message(C, Address, Opts) ->
             Base = path(["inboxes", escape(Address)]),
             Start = now_ms(),
             Deadline = Start + round(Timeout * 1000),
-            case call(C, get, Base ++ "/messages", Q, undefined) of
+            case attempt(C, Base ++ "/messages", Q, Deadline) of
                 {ok, #{<<"messages">> := [M | _]}} -> {ok, M};
                 {ok, _} -> wait_loop(C, Address, Base, Q, Filtered, Start, Deadline);
+                busy -> wait_loop(C, Address, Base, Q, Filtered, Start, Deadline);
                 Err -> Err
             end
+    end.
+
+%% A short 429 inside a wait (for example too many waits open on one key)
+%% means "try again in a moment", not "give up". Longer limits are returned.
+%% Gives busy after pausing when the server said it is busy.
+attempt(C, Path, Q, Deadline) ->
+    case call(C, get, Path, Q, undefined) of
+        {error, {api_error, #{status := 429, retry_after := RA}}} = Err ->
+            Pause = case RA of undefined -> ?DEFAULT_BACKOFF; _ -> RA end,
+            case Pause =< ?MAX_BACKOFF of
+                true ->
+                    timer:sleep(max(0, min(Deadline - now_ms(), Pause * 1000))),
+                    busy;
+                false -> Err
+            end;
+        Other -> Other
     end.
 
 wait_loop(C, Address, Base, Q, Filtered, Start, Deadline) ->
@@ -314,14 +333,16 @@ wait_loop(C, Address, Base, Q, Filtered, Start, Deadline) ->
                               [Address, (Now - Start) / 1000]))}};
         Filtered ->
             timer:sleep(min(Deadline - Now, ?POLL_INTERVAL_MS)),
-            case call(C, get, Base ++ "/messages", Q, undefined) of
+            case attempt(C, Base ++ "/messages", Q, Deadline) of
                 {ok, #{<<"messages">> := [M | _]}} -> {ok, M};
                 {ok, _} -> wait_loop(C, Address, Base, Q, Filtered, Start, Deadline);
+                busy -> wait_loop(C, Address, Base, Q, Filtered, Start, Deadline);
                 Err -> Err
             end;
         true ->
             Secs = max(1, min(?MAX_SERVER_WAIT, ceil_div(Deadline - Now, 1000))),
-            case call(C, get, Base ++ "/wait", [{"timeout", integer_to_list(Secs)}], undefined) of
+            case attempt(C, Base ++ "/wait", [{"timeout", integer_to_list(Secs)}], Deadline) of
+                busy -> wait_loop(C, Address, Base, Q, Filtered, Start, Deadline);
                 {ok, #{<<"timed_out">> := true}} -> wait_loop(C, Address, Base, Q, Filtered, Start, Deadline);
                 {ok, #{<<"message">> := M}} when is_map(M) -> {ok, M};
                 {ok, _} -> wait_loop(C, Address, Base, Q, Filtered, Start, Deadline);
