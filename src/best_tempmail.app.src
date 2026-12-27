@@ -1,0 +1,11 @@
+{application, best_tempmail, [
+    {description, "Disposable email inboxes for automated tests: wait for the signup email, get the code or the link."},
+    {vsn, "1.0.0"},
+    {registered, []},
+    {applications, [kernel, stdlib, inets, ssl, crypto, public_key]},
+    {env, []},
+    {modules, []},
+    {licenses, ["MIT"]},
+    {links, [{"Website", "https://best-tempmail.com/api"},
+             {"GitHub", "https://github.com/mbilalawan926-sys/best-tempmail-erlang"}]}
+]}.
