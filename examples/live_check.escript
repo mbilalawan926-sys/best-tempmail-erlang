@@ -34,7 +34,7 @@ main(_) ->
         {error, {no_message, _}} = best_tempmail:wait_for_message(C, A, #{timeout => 60}),
         S = (erlang:monotonic_time(millisecond) - T0) / 1000,
         true = S >= 59,
-        io_lib:format("waited ~.0fs", [S]) end),
+        io_lib:format("waited ~ps", [round(S)]) end),
     Check("delete", fun() -> ok = best_tempmail:delete_inbox(C, A), "" end),
     Check("delete again", fun() -> ok = best_tempmail:delete_inbox(C, A), "" end),
     case get(fails) of
