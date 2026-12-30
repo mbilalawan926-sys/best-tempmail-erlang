@@ -26,7 +26,13 @@ jobs:
         run: |
           if [ -z "$HEX_API_KEY" ]; then echo "::error::HEX_API_KEY is not set on this repository."; exit 1; fi
       - run: rebar3 compile
-      - name: publish
+      - name: publish the package
         env:
           HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
-        run: rebar3 hex publish --repo hexpm --yes
+          DIAGNOSTIC: "1"
+        run: rebar3 hex publish package --repo hexpm --yes
+      - name: publish the docs
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+          DIAGNOSTIC: "1"
+        run: rebar3 hex publish docs --repo hexpm --yes
