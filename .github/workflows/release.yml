@@ -1,0 +1,32 @@
+name: release
+
+# Publishes to hex.pm as best_tempmail_erl. Needs the repository secret
+# HEX_API_KEY (a key from hex.pm with the "api:write" permission).
+# Runs on a version tag, or by hand: gh workflow run release.yml
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27"
+          rebar3-version: "3.24"
+      - name: the key must be present
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: |
+          if [ -z "$HEX_API_KEY" ]; then echo "::error::HEX_API_KEY is not set on this repository."; exit 1; fi
+      - run: rebar3 compile
+      - name: publish
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: rebar3 hex publish --repo hexpm --yes

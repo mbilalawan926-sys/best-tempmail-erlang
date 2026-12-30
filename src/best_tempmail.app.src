@@ -1,6 +1,9 @@
 {application, best_tempmail, [
     {description, "Disposable email inboxes for automated tests: wait for the signup email, get the code or the link."},
     {vsn, "1.0.0"},
+    %% On Hex the name best_tempmail belongs to the Elixir client, so this one
+    %% is published as best_tempmail_erl. The application is still best_tempmail.
+    {pkg_name, best_tempmail_erl},
     {registered, []},
     {applications, [kernel, stdlib, inets, ssl, crypto, public_key]},
     {env, []},

@@ -4,8 +4,8 @@ Disposable email inboxes for automated tests. Create a throwaway address, wait f
 email, and get the verification code or the link to click. OTP 25 or newer, nothing outside OTP.
 
 ```erlang
-%% rebar.config
-{deps, [best_tempmail]}.
+%% rebar.config: the Hex package is best_tempmail_erl, the application best_tempmail
+{deps, [{best_tempmail, {pkg, best_tempmail_erl}}]}.
 ```
 
 ```erlang
